@@ -1,0 +1,10 @@
+**
+!package.json
+!README.md
+!media/**
+!dist/extension.cjs
+!dist/mcp-server.mjs
+!dist/webview/**
+!CHANGELOG.md
+!LICENSE
+!dist/THIRD_PARTY_NOTICES.txt

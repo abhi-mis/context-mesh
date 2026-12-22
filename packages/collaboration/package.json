@@ -1,0 +1,20 @@
+{
+  "name": "@contextmesh/collaboration",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@contextmesh/contracts": "workspace:*",
+    "@contextmesh/core": "workspace:*",
+    "@contextmesh/security": "workspace:*",
+    "@contextmesh/storage": "workspace:*",
+    "@supabase/supabase-js": "^2.121.0",
+    "zod": "^4.6.0"
+  }
+}

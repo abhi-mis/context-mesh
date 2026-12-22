@@ -1,0 +1,42 @@
+{
+  "name": "context-mesh",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.34.5",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "build": "tsc -b && pnpm build:webview && pnpm build:extension",
+    "clean": "tsc -b --clean",
+    "check:types": "tsc -p tsconfig.check.json",
+    "check:lint": "eslint .",
+    "check:format": "prettier --check .",
+    "check:unit": "vitest run --project unit",
+    "check:e2e": "vitest run --project e2e",
+    "check": "pnpm build && pnpm run \"/^check:/\"",
+    "test": "pnpm build && vitest run",
+    "format": "prettier --write .",
+    "cli": "node apps/cli/dist/main.js",
+    "build:webview": "pnpm --filter @contextmesh/webview build",
+    "build:extension": "pnpm --filter contextmesh build",
+    "package:extension": "pnpm build && pnpm --filter contextmesh package",
+    "check:types:webview": "tsc -p apps/webview",
+    "test:ide": "pnpm build && node tests/ide/run.mjs"
+  },
+  "devDependencies": {
+    "@contextmesh/adapters": "workspace:*",
+    "@contextmesh/contracts": "workspace:*",
+    "@electric-sql/pglite": "^0.6.4",
+    "@eslint/js": "^10.0.0",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^22.20.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.0"
+  }
+}

@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+
+/* Every colour and typeface comes from the user's IDE theme. */
+@theme inline {
+  --font-sans: var(--vscode-font-family);
+  --font-mono: var(--vscode-editor-font-family);
+  --color-fg: var(--vscode-foreground);
+  --color-muted: var(--vscode-descriptionForeground);
+  --color-link: var(--vscode-textLink-foreground);
+  --color-danger: var(--vscode-errorForeground);
+  --color-line: var(--vscode-panel-border, var(--vscode-widget-border, transparent));
+  --color-hover: var(--vscode-list-hoverBackground);
+  --color-field: var(--vscode-input-background);
+  --color-field-fg: var(--vscode-input-foreground);
+  --color-field-line: var(--vscode-input-border, var(--vscode-panel-border, transparent));
+  --color-focus: var(--vscode-focusBorder);
+  --color-action: var(--vscode-button-background);
+  --color-action-fg: var(--vscode-button-foreground);
+  --color-action-hover: var(--vscode-button-hoverBackground);
+  --color-quiet: var(--vscode-button-secondaryBackground);
+  --color-quiet-fg: var(--vscode-button-secondaryForeground);
+  --color-notice: var(--vscode-textBlockQuote-background);
+  --color-claude: var(--vscode-charts-orange);
+  --color-codex: var(--vscode-charts-green);
+  --color-antigravity: var(--vscode-charts-blue);
+  --color-other: var(--vscode-charts-purple);
+}
+
+@layer base {
+  body {
+    padding: 0;
+    font-size: var(--vscode-font-size);
+    color: var(--vscode-foreground);
+    line-height: 1.45;
+  }
+  :focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: 1px;
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+.env*
+# Local memory databases must never be committed
+*.db
+*.db-wal
+*.db-shm
+# Personal, machine-specific Claude Code settings
+.claude/settings.local.json

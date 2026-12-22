@@ -1,0 +1,141 @@
+{
+  "name": "contextmesh",
+  "displayName": "ContextMesh",
+  "description": "Shared memory for Claude Code, Codex and Antigravity: switch assistants without explaining your project again.",
+  "version": "0.1.0",
+  "icon": "media/icon.png",
+  "keywords": [
+    "claude code",
+    "codex",
+    "antigravity",
+    "mcp",
+    "memory",
+    "context"
+  ],
+  "publisher": "contextmesh",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/abhi-mis/context-mesh.git",
+    "directory": "apps/extension"
+  },
+  "type": "module",
+  "engines": {
+    "vscode": "^1.107.0"
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "virtualWorkspaces": false,
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "ContextMesh runs Git in the folder and changes assistant configuration files."
+    }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "contextmesh",
+          "title": "ContextMesh",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "contextmesh": [
+        {
+          "id": "contextmesh.sidebar",
+          "name": "Project memory",
+          "type": "webview"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "contextmesh.sync",
+        "title": "Sync now",
+        "category": "ContextMesh",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "contextmesh.selectFolder",
+        "title": "Select folder",
+        "category": "ContextMesh"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "contextmesh.sync",
+          "when": "view == contextmesh.sidebar",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "ContextMesh",
+      "properties": {
+        "contextmesh.autoSync": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Add new messages of imported conversations every 30 seconds while the IDE is open."
+        },
+        "contextmesh.storeToolOutput": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "description": "Also store what tools returned, such as file contents and command output. Applies to messages imported from now on."
+        },
+        "contextmesh.retentionDays": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "scope": "application",
+          "description": "Delete conversations of every project from ContextMesh after this many days without activity. 0 keeps them. Memories are kept."
+        },
+        "contextmesh.team.serverUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "description": "Address of the Supabase project that holds your team's shared data. Whoever runs it can read that data. Empty turns team features off, and ContextMesh then never uses the network."
+        },
+        "contextmesh.team.publishableKey": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "description": "Publishable key of that project (sb_publishable_…). Never enter a secret key."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "package": "vsce package --no-dependencies -o dist/contextmesh.vsix"
+  },
+  "devDependencies": {
+    "@contextmesh/adapters": "workspace:*",
+    "@contextmesh/collaboration": "workspace:*",
+    "@contextmesh/contracts": "workspace:*",
+    "@contextmesh/core": "workspace:*",
+    "@contextmesh/mcp-server": "workspace:*",
+    "@contextmesh/memory": "workspace:*",
+    "@contextmesh/security": "workspace:*",
+    "@contextmesh/storage": "workspace:*",
+    "@contextmesh/webview": "workspace:*",
+    "@types/vscode": "~1.107.0",
+    "@vscode/vsce": "^4.1.0",
+    "esbuild": "^0.28.0"
+  }
+}

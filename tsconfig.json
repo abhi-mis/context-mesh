@@ -1,0 +1,14 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "apps/cli"
+    },
+    {
+      "path": "apps/mcp-server"
+    },
+    {
+      "path": "packages/collaboration"
+    }
+  ]
+}
