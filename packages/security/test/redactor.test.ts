@@ -80,6 +80,11 @@ describe('Redactor', () => {
     expect(performance.now() - started).toBeLessThan(4000);
   });
 
+  it('removes NUL characters, also inside secrets', () => {
+    const { text } = redactor.redact(`odd \0 text AKIA\0${'ABCD2345'.repeat(2)}`);
+    expect(text).toBe('odd  text [REDACTED:aws-access-key-id]');
+  });
+
   it('supports additional rules and rejects non-global patterns', () => {
     const custom = new Redactor([{ id: 'employee', pattern: /EMP-\d+/g }]);
     expect(custom.redact('ask EMP-42').text).toBe('ask [REDACTED:employee]');

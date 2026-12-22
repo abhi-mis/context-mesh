@@ -102,6 +102,21 @@ async function read(path: string): Promise<string> {
   }
 }
 
+/** On Windows, a virus scanner can hold a file for a moment after it was written. */
+async function replace(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? error.code : null;
+      const held = code === 'EPERM' || code === 'EACCES' || code === 'EBUSY';
+      if (process.platform !== 'win32' || !held || attempt === 10) throw error;
+      await new Promise((done) => setTimeout(done, attempt * 20));
+    }
+  }
+}
+
 /** Writes through a temporary file, so a crash cannot leave a half-written configuration. */
 async function edit(
   folder: string,
@@ -125,7 +140,7 @@ async function edit(
   const temporary = `${path}.${process.pid}.tmp`;
   try {
     await writeFile(temporary, after);
-    await rename(temporary, path);
+    await replace(temporary, path);
   } catch (error) {
     await rm(temporary, { force: true });
     throw error;

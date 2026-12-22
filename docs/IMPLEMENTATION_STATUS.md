@@ -9,7 +9,7 @@ Phases 1 to 4 are complete. Phase 5 is implemented and awaiting review. Nothing 
 | Security hardening         | Met    | Review by a separate agent; its findings fixed, with tests      |
 | Offline synchronization    | Met    | `team.test.ts`, `team-safety.test.ts`                           |
 | Performance                | Met    | Measured, see below                                             |
-| Cross-platform             | Partly | Windows only. CI for macOS and Linux is configured, never run   |
+| Cross-platform             | Partly | First CI run, Node.js 24: Windows and Linux pass, macOS fails   |
 | Packaging and distribution | Partly | VSIX with licence notices is built. Not installed or published  |
 | Documentation              | Met    | Setup, security, architecture and [release](RELEASING.md) guide |
 
@@ -138,7 +138,7 @@ Since Phase 2, connected assistants send what they retrieve to their model provi
 
 ## Not verified
 
-- macOS, Linux and CI: configured, never run.
+- macOS: the first CI run failed there, for a reason not known yet.
 - Codex and Antigravity hooks, and Claude Code hook events other than `Stop`.
 - Antigravity as an MCP client, and data of the Antigravity CLI.
 

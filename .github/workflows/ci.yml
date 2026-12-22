@@ -21,7 +21,12 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - run: pnpm build
+      # Separately, so that GitHub shows which test failed.
+      - run: pnpm check:types && pnpm check:types:webview && pnpm check:lint && pnpm check:format
+      - run: pnpm check:unit
+      - if: success() || failure()
+        run: pnpm check:e2e
       - run: pnpm audit --prod
       - run: pnpm package:extension
       - if: matrix.os == 'ubuntu-latest' && matrix.node == 24

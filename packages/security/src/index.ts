@@ -109,7 +109,8 @@ export class Redactor {
 
   redact(input: string): RedactionResult {
     const counts: Record<string, number> = {};
-    let text = input;
+    // Node.js 22 cuts stored text off at a NUL. One inside a secret would also hide it from the rules.
+    let text = input.replaceAll('\0', '');
     for (const rule of this.#rules) {
       const marker = `[REDACTED:${rule.id}]`;
       text = text.replace(rule.pattern, (...args: unknown[]) => {
