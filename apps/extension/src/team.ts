@@ -1,4 +1,7 @@
 import {
+  checkServer,
+  parseProjectAddress,
+  projectRef,
   TeamApi,
   TeamError,
   TeamSync,
@@ -6,8 +9,8 @@ import {
   formatInvitation,
   isPublicKey,
   parseInvitation,
-  parseServerUrl,
   type SecretStore,
+  type ServerCheck,
   type TeamServer,
   type TeamUser,
   type Workspace,
@@ -23,7 +26,10 @@ import { UserError } from './errors.js';
 export interface TeamHost {
   /** Null if no team server is set. */
   server(): TeamServer | null;
-  setServer(server: TeamServer): Promise<void>;
+  /** Null forgets it. */
+  setServer(server: TeamServer | null): Promise<void>;
+  /** What has to be run once in the database of a new team server. */
+  databaseScript(): Promise<string>;
   readonly secrets: SecretStore;
   /** Address of this IDE that the browser returns to after signing in. */
   readonly returnAddress: string;
@@ -50,6 +56,13 @@ export interface OpenProject {
 type TeamRequest = Extract<Request, { method: `team${string}` | 'shareSession' | 'shareMemory' }>;
 
 const INVITATION = { days: 7, uses: 10 };
+const SERVER_PROBLEMS = {
+  unreachable: 'The team server could not be reached. Check the address and your connection.',
+  'not-supabase':
+    'This address is not a Supabase project. It looks like https://your-project.supabase.co.',
+  'wrong-key':
+    'The project does not accept this key. Copy the publishable key of the same project.',
+} as const;
 const LINK_CHANGED =
   'Nothing was changed, because the project or its connection to the team changed meanwhile.';
 /** The server does this, so that nobody can come back with a link they know. */
@@ -63,6 +76,7 @@ const PROVIDER_NOTE =
 export class Team {
   #api: TeamApi | null = null;
   #listing: { readonly at: number; readonly workspaces: Workspace[] } | null = null;
+  #check: { readonly at: number; readonly result: ServerCheck } | null = null;
   /** Raised when the listing may have changed. */
   #changes = 0;
   #problem: string | null = null;
@@ -90,12 +104,18 @@ export class Team {
     } catch (error) {
       problem = messageOf(error);
     }
+    const check = api && !user ? await this.#checkServer(api.server) : null;
     if (link && user && link.userId !== user.id) {
       problem = 'This project was connected by another account. Disconnect it to use yours.';
     }
     problem ??= this.#strandedProblem(api && user && { server: api.server.url, userId: user.id });
     return {
       server: api?.server.url ?? null,
+      setup: check && {
+        ...check,
+        hosted: api !== null && projectRef(api.server.url) !== null,
+        ready: check.problem === null && check.database && check.github,
+      },
       user,
       workspaces: workspaces.map((w) => describe(w, remoteKey)),
       link: link && this.#describeLink(link),
@@ -116,8 +136,12 @@ export class Team {
   async #act(request: TeamRequest): Promise<null | boolean> {
     switch (request.method) {
       case 'teamSetServer': {
-        const url = parseServerUrl(request.url);
-        if (url === null) throw new UserError('Enter the https address of your Supabase project.');
+        const url = parseProjectAddress(request.url);
+        if (url === null) {
+          throw new UserError(
+            'Enter the address of your Supabase project, such as https://your-project.supabase.co.',
+          );
+        }
         const key = request.key.trim();
         if (!isPublicKey(key)) {
           throw new UserError(
@@ -127,9 +151,15 @@ export class Team {
         await this.#useServer({ url, key });
         return null;
       }
+      case 'teamForgetServer':
+        return this.#forgetServer();
+      case 'teamSetupStep':
+        return this.#setupStep(request.step);
+      case 'teamCheckServer':
+        this.#check = null;
+        return null;
       case 'teamSignIn': {
-        const api = this.#requireApi();
-        await this.host.team.openBrowser(await api.startSignIn(this.host.team.returnAddress));
+        await this.#startSignIn(this.#requireApi());
         return null;
       }
       case 'teamSignOut':
@@ -236,7 +266,7 @@ export class Team {
     if (!user) {
       // Joined when signing in is finished.
       await this.host.team.secrets.setItem(PENDING_KEY, text.trim());
-      await this.host.team.openBrowser(await api.startSignIn(this.host.team.returnAddress));
+      await this.#startSignIn(api);
       return;
     }
     const { workspace, role, name } = await api.previewInvitation(token);
@@ -344,8 +374,90 @@ export class Team {
           : ''),
       'Use this server',
     );
-    if (confirmed) await this.host.team.setServer(server);
-    return confirmed;
+    if (!confirmed) return false;
+    this.#check = null;
+    const { problem } = await this.#checkServer(server);
+    if (problem !== null) throw new UserError(SERVER_PROBLEMS[problem]);
+    await this.host.team.setServer(server);
+    return true;
+  }
+
+  async #forgetServer(): Promise<null> {
+    const api = this.#requireApi();
+    const links = this.store.team.listLinks().filter((link) => link.server === api.server.url);
+    const confirmed = await this.host.confirm(
+      'Use another team server?',
+      `You are signed out of ${new URL(api.server.url).host}, and can then enter another one. Nothing on ` +
+        'the server is deleted.' +
+        (links.length > 0
+          ? `\n\n${links.length === 1 ? '1 project stays' : `${links.length} projects stay`} connected to it, ` +
+            'and what you shared stays there. Disconnect them first to withdraw it.'
+          : ''),
+      'Use another server',
+    );
+    if (!confirmed) return null;
+    await api.signOut();
+    await this.host.team.setServer(null);
+    return null;
+  }
+
+  /** Opens the page where a step of the setup is done, and copies what has to be entered there. */
+  async #setupStep(step: Extract<TeamRequest, { method: 'teamSetupStep' }>['step']): Promise<null> {
+    const { team } = this.host;
+    const url = this.#connect()?.server.url ?? null;
+    const ref = url === null ? null : projectRef(url);
+    const open = (page: string): Promise<void> =>
+      team.openBrowser(
+        ref === null
+          ? 'https://supabase.com/dashboard/projects'
+          : `https://supabase.com/dashboard/project/${ref}/${page}`,
+      );
+    switch (step) {
+      case 'project':
+        await team.openBrowser('https://supabase.com/dashboard/projects');
+        return null;
+      case 'database':
+        await team.copy(await team.databaseScript());
+        await open('sql/new');
+        return null;
+      case 'github-app':
+        if (url === null) throw new UserError('No team server is set.');
+        await team.copy(`${url}/auth/v1/callback`);
+        await team.openBrowser('https://github.com/settings/applications/new');
+        return null;
+      case 'provider':
+        await open('auth/providers');
+        return null;
+      case 'redirects':
+        await open('auth/url-configuration');
+        return null;
+      case 'copy-redirect-vscode':
+        await team.copy('vscode://contextmesh.contextmesh/auth');
+        return null;
+      case 'copy-redirect-antigravity':
+        await team.copy('antigravity-ide://contextmesh.contextmesh/auth');
+        return null;
+    }
+  }
+
+  /** The browser would only show an error page if the server is not ready. */
+  async #startSignIn(api: TeamApi): Promise<void> {
+    this.#check = null;
+    const { problem, database, github } = await this.#checkServer(api.server);
+    if (problem !== null) throw new UserError(SERVER_PROBLEMS[problem]);
+    if (!database || !github) {
+      throw new UserError(
+        'This team server is not completely set up yet. See the steps under Team.',
+      );
+    }
+    await this.host.team.openBrowser(await api.startSignIn(this.host.team.returnAddress));
+  }
+
+  async #checkServer(server: TeamServer): Promise<ServerCheck> {
+    if (!this.#check || Date.now() - this.#check.at > LISTING_CACHE_MS) {
+      this.#check = { at: Date.now(), result: await checkServer(server, this.host.team.fetch) };
+    }
+    return this.#check.result;
   }
 
   async #link(workspaceId: string, projectId: string | null): Promise<null> {
@@ -586,6 +698,7 @@ export class Team {
     const server = this.host.team.server();
     if (!server) return (this.#api = null);
     if (this.#api?.server.url !== server.url || this.#api.server.key !== server.key) {
+      this.#check = null;
       this.#api = new TeamApi(server, this.host.team.secrets, this.host.team.fetch);
       this.#forgetListing();
       this.#problem = null;

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
@@ -108,10 +109,14 @@ function start(context: vscode.ExtensionContext): TestApi | undefined {
     },
     team: {
       server: readTeamServer,
-      setServer: async ({ url, key }) => {
+      setServer: async (server) => {
         const configuration = vscode.workspace.getConfiguration('contextmesh.team');
-        await configuration.update('publishableKey', key, vscode.ConfigurationTarget.Global);
-        await configuration.update('serverUrl', url, vscode.ConfigurationTarget.Global);
+        await configuration.update(
+          'publishableKey',
+          server?.key,
+          vscode.ConfigurationTarget.Global,
+        );
+        await configuration.update('serverUrl', server?.url, vscode.ConfigurationTarget.Global);
       },
       secrets: {
         getItem: async (key) => (await context.secrets.get(key)) ?? null,
@@ -122,6 +127,7 @@ function start(context: vscode.ExtensionContext): TestApi | undefined {
           await context.secrets.delete(key);
         },
       },
+      databaseScript: () => readFile(context.asAbsolutePath('dist/team-server.sql'), 'utf8'),
       returnAddress: `${vscode.env.uriScheme}://${context.extension.id}/auth`,
       scheme: vscode.env.uriScheme,
       openBrowser: async (url) => {

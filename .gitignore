@@ -10,3 +10,7 @@ coverage/
 *.db-shm
 # Personal, machine-specific Claude Code settings
 .claude/settings.local.json
+# Written by the extension, with paths of one computer
+/.mcp.json
+/.agents/mcp_config.json
+/.codex/config.toml

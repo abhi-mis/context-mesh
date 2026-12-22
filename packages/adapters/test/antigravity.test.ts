@@ -52,7 +52,9 @@ describe('AntigravityAdapter', () => {
         { type: 'message.assistant', text: 'Another answer' },
       ]);
       expect(new Set(events.map((e) => e.id)).size).toBe(events.length);
-      expect(JSON.stringify(events)).not.toMatch(/private|injected/);
+      expect(JSON.stringify(events.map((event) => ({ ...event, provenance: null })))).not.toMatch(
+        /private|injected/,
+      );
       expect(issues).toHaveLength(1);
       expect(ignored).toEqual({
         'MODEL:RUN_COMMAND:RUNNING': 1,

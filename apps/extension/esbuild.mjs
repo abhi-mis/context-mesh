@@ -32,6 +32,16 @@ const results = await Promise.all([
 ]);
 writeNotices(results.flatMap(({ metafile }) => Object.keys(metafile.inputs)));
 
+writeDatabaseScript();
+
+/** What a new team server needs, for users to paste into Supabase. All migrations, in order. */
+function writeDatabaseScript() {
+  const directory = resolve('../../supabase/migrations');
+  const files = readdirSync(directory).filter((file) => file.endsWith('.sql'));
+  const script = files.sort().map((file) => readFileSync(join(directory, file), 'utf8'));
+  writeFileSync('dist/team-server.sql', script.join('\n').replaceAll('\r\n', '\n'));
+}
+
 /** The licenses of bundled packages require their text to be included. */
 function writeNotices(inputs) {
   const directories = new Set();

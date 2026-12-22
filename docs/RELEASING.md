@@ -9,7 +9,7 @@ Nothing has been published yet. These steps need accounts and decisions of the p
    changes, also change `packages/collaboration/src/invitation.ts` and
    [TEAM_SETUP.md](TEAM_SETUP.md). Changing it after a release breaks both for existing users.
 2. **CI.** It must pass on Windows, macOS and Linux. It runs with every push to `main`.
-3. **Team server.** Follow [TEAM_SETUP.md](TEAM_SETUP.md) once with a hosted project.
+3. **Team server.** Go through the setup in the Team tab, and [TEAM_SETUP.md](TEAM_SETUP.md) once with a hosted project.
 
 ## Every release
 

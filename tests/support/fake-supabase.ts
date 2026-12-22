@@ -44,6 +44,9 @@ export class FakeSupabase {
   /** Called before each function call, to let something else happen at that moment. */
   before: ((name: string) => void | Promise<void>) | null = null;
   requests = 0;
+  /** What a new project still lacks. */
+  hasDatabase = true;
+  hasGitHub = true;
 
   // Plain fields only: Node.js also runs this file directly, for the IDE suite.
   private readonly db: PGlite;
@@ -137,10 +140,16 @@ export class FakeSupabase {
       if (pkce && !body['code_verifier']) return json(400, { msg: 'code verifier missing' });
       return this.#session(String(pkce ? body['auth_code'] : body['refresh_token']));
     }
+    if (pathname === '/auth/v1/settings') {
+      return request.headers.get('apikey') === 'sb_publishable_wrong'
+        ? json(401, { message: 'Invalid API key' })
+        : json(200, { external: { github: this.hasGitHub } });
+    }
     if (pathname === '/auth/v1/logout') return new Response(null, { status: 204 });
 
     const rpc = /^\/rest\/v1\/rpc\/(\w+)$/.exec(pathname)?.[1];
     if (rpc === undefined) return json(404, { message: 'not found' });
+    if (!this.hasDatabase) return json(404, { code: 'PGRST202', message: 'no function' });
     await this.before?.(rpc);
     try {
       return json(200, (await this.rpc(userOf(request), rpc, body)) ?? null);

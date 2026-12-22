@@ -264,6 +264,68 @@ describe('Team', { timeout: 60_000 }, () => {
     );
   });
 
+  it('guides the first person through setting up a server', async () => {
+    const ana = await developer('ana', { signIn: false });
+    const step = (step: 'database' | 'github-app') =>
+      ana.backend.handle({ method: 'teamSetupStep', step });
+    const ref = 'abcdefghijklmnopqrst';
+    server.hasDatabase = false;
+    server.hasGitHub = false;
+    try {
+      // The address of the dashboard is what people see, so it must work too.
+      await ana.backend.handle({
+        method: 'teamSetServer',
+        url: `https://supabase.com/dashboard/project/${ref}/settings/api-keys`,
+        key: SERVER.key,
+      });
+      expect(ana.ide.server?.url).toBe(`https://${ref}.supabase.co`);
+      expect((await ana.status()).setup).toMatchObject({
+        problem: null,
+        hosted: true,
+        database: false,
+        github: false,
+        ready: false,
+      });
+      await expect(ana.backend.handle({ method: 'teamSignIn' })).rejects.toThrow('not completely');
+      expect(ana.ide.browser).toEqual([]);
+
+      await step('database');
+      expect(ana.ide.clipboard).toBe('create schema private;');
+      expect(ana.ide.browser.at(-1)).toBe(`https://supabase.com/dashboard/project/${ref}/sql/new`);
+      await step('github-app');
+      expect(ana.ide.clipboard).toBe(`https://${ref}.supabase.co/auth/v1/callback`);
+    } finally {
+      server.hasDatabase = true;
+      server.hasGitHub = true;
+    }
+    await ana.backend.handle({ method: 'teamCheckServer' });
+    expect((await ana.status()).setup?.ready).toBe(true);
+    await ana.login();
+    expect(await ana.status()).toMatchObject({ setup: null, user: { name: 'ana' } });
+  });
+
+  it('does not save a wrong address or key, and can use another server', async () => {
+    const ana = await developer('ana', { signIn: false });
+    const set = (key: string) =>
+      ana.backend.handle({ method: 'teamSetServer', url: SERVER.url, key });
+    await expect(set('sb_publishable_wrong')).rejects.toThrow('does not accept this key');
+    server.offline = true;
+    try {
+      await expect(set(SERVER.key)).rejects.toThrow('could not be reached');
+    } finally {
+      server.offline = false;
+    }
+    expect(ana.ide.server).toBeNull();
+    await set(SERVER.key);
+    await ana.login();
+    ana.state.answer = false;
+    await ana.backend.handle({ method: 'teamForgetServer' });
+    expect(ana.ide.server).toEqual(SERVER);
+    ana.state.answer = true;
+    await ana.backend.handle({ method: 'teamForgetServer' });
+    expect(await ana.status()).toMatchObject({ server: null, setup: null, user: null });
+  });
+
   it('refuses keys that bypass the rules, and unencrypted servers', async () => {
     const ana = await developer('ana', { signIn: false });
     const set = (url: string, key: string) =>

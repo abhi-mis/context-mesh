@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { TeamStatus, TeamWorkspace } from './protocol.js';
+import type { Request, TeamStatus, TeamWorkspace } from './protocol.js';
 import { send, useAction, useData } from './rpc.js';
 import { AGENTS, Button, Problem, Time, agentKey, count, fieldClass } from './ui.js';
 
@@ -12,15 +12,27 @@ export function Team() {
   const { busy, run } = action;
   if (error !== null) return <Problem message={error} />;
   if (!status) return null;
-  const { server, user, workspaces, link, problem } = status;
+  const { server, setup, user, workspaces, link, problem } = status;
   const linked = workspaces.find((w) => w.id === link?.workspaceId);
   return (
     <>
       <Problem message={action.error ?? problem} />
       <div className="space-y-6 px-3 pb-6">
+        {server === null && (
+          <Section title="Join your team">
+            <p className="text-muted">
+              Did a teammate send you an invitation link? Paste it here. You need nothing else.
+            </p>
+            <JoinField busy={busy} run={run} />
+          </Section>
+        )}
         {link && <Project link={link} userName={user?.name ?? null} busy={busy} run={run} />}
         {server === null ? (
           <Setup busy={busy} run={run} />
+        ) : user === null && setup?.problem ? (
+          <WrongServer server={server} problem={setup.problem} busy={busy} run={run} />
+        ) : user === null && setup && !setup.ready ? (
+          <SetupSteps setup={setup} server={server} busy={busy} run={run} />
         ) : user === null ? (
           <Section title="Sign in">
             <p className="text-muted">
@@ -37,6 +49,15 @@ export function Team() {
             >
               Sign in with GitHub
             </Button>
+            <details>
+              <summary className="cursor-pointer text-muted">
+                Did you set up this server, or does the browser not come back here?
+              </summary>
+              <div className="space-y-2 pt-2">
+                <Redirects busy={busy} run={run} />
+              </div>
+            </details>
+            <ChangeServer busy={busy} run={run} />
           </Section>
         ) : (
           <>
@@ -76,21 +97,14 @@ export function Team() {
                 }}
               >
                 Sign out
-              </Button>
+              </Button>{' '}
+              <ChangeServer busy={busy} run={run} />
             </Section>
           </>
         )}
-        {!link && (
+        {!link && server !== null && (
           <Section title="Join with an invitation">
-            <SubmitField
-              label="Invitation link"
-              button="Join"
-              maxLength={5000}
-              busy={busy}
-              onSubmit={(text) => {
-                run(() => send({ method: 'teamJoin', link: text }));
-              }}
-            />
+            <JoinField busy={busy} run={run} />
           </Section>
         )}
       </div>
@@ -98,16 +112,37 @@ export function Team() {
   );
 }
 
+function JoinField({ busy, run }: { busy: boolean; run: Run }) {
+  return (
+    <SubmitField
+      label="Invitation link"
+      button="Join"
+      maxLength={5000}
+      busy={busy}
+      onSubmit={(text) => {
+        run(() => send({ method: 'teamJoin', link: text }));
+      }}
+    />
+  );
+}
+
 function Setup({ busy, run }: { busy: boolean; run: Run }) {
   const [url, setUrl] = useState('');
   const [key, setKey] = useState('');
   return (
-    <Section title="Work with a team">
+    <Section title="Start a team">
       <p className="text-muted">
-        Share chosen conversations and knowledge with teammates, and see who works on what. This
-        needs a Supabase project that one of you sets up. If you were invited, use your link below
-        instead.
+        Share chosen conversations and knowledge with teammates, and see who works on what. The data
+        is kept in a free Supabase project that you own. One person sets it up once, in about ten
+        minutes. Everyone else only needs an invitation.
       </p>
+      <p>
+        First create a project, or open one that you use for ContextMesh only. Copy its project URL,
+        and its publishable key from the project settings under API Keys.
+      </p>
+      <StepButton step="project" busy={busy} run={run}>
+        Open Supabase
+      </StepButton>
       <form
         className="space-y-2"
         onSubmit={(event) => {
@@ -120,7 +155,6 @@ function Setup({ busy, run }: { busy: boolean; run: Run }) {
           <input
             className={fieldClass}
             required
-            type="url"
             placeholder="https://your-project.supabase.co"
             value={url}
             onChange={(event) => {
@@ -141,10 +175,186 @@ function Setup({ busy, run }: { busy: boolean; run: Run }) {
           />
         </label>
         <Button tone="main" type="submit" disabled={busy}>
-          Use this server
+          Continue
         </Button>
       </form>
     </Section>
+  );
+}
+
+type Step = Extract<Request, { method: 'teamSetupStep' }>['step'];
+type ServerSetup = NonNullable<TeamStatus['setup']>;
+
+function StepButton({
+  step,
+  busy,
+  run,
+  children,
+}: {
+  step: Step;
+  busy: boolean;
+  run: Run;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      disabled={busy}
+      onClick={() => {
+        run(() => send({ method: 'teamSetupStep', step }));
+      }}
+    >
+      {children}
+    </Button>
+  );
+}
+
+function ChangeServer({ busy, run }: { busy: boolean; run: Run }) {
+  return (
+    <Button
+      tone="plain"
+      disabled={busy}
+      onClick={() => {
+        run(() => send({ method: 'teamForgetServer' }));
+      }}
+    >
+      Use another server
+    </Button>
+  );
+}
+
+function CheckAgain({ busy, run }: { busy: boolean; run: Run }) {
+  return (
+    <Button
+      tone="main"
+      disabled={busy}
+      onClick={() => {
+        run(() => send({ method: 'teamCheckServer' }));
+      }}
+    >
+      Check again
+    </Button>
+  );
+}
+
+const SERVER_PROBLEMS = {
+  unreachable:
+    'could not be reached. Check your connection. Free projects pause after a week without use, and can be resumed in Supabase.',
+  'not-supabase':
+    'is not a Supabase project. Its address looks like https://your-project.supabase.co.',
+  'wrong-key': 'does not accept the saved key. Enter the publishable key of the same project.',
+} as const;
+
+function WrongServer({
+  server,
+  problem,
+  busy,
+  run,
+}: {
+  server: string;
+  problem: keyof typeof SERVER_PROBLEMS;
+  busy: boolean;
+  run: Run;
+}) {
+  return (
+    <Section title="Team server">
+      <p>
+        {new URL(server).host} {SERVER_PROBLEMS[problem]}
+      </p>
+      <div className="flex gap-3">
+        <CheckAgain busy={busy} run={run} />
+        <ChangeServer busy={busy} run={run} />
+      </div>
+    </Section>
+  );
+}
+
+/** The steps for the one person who sets the server up. What is done is checked, not assumed. */
+function SetupSteps({
+  setup,
+  server,
+  busy,
+  run,
+}: {
+  setup: ServerSetup;
+  server: string;
+  busy: boolean;
+  run: Run;
+}) {
+  return (
+    <Section title={`Set up ${new URL(server).host}`}>
+      <p className="text-muted">
+        You do this once. If someone else set up the server, ask them to finish it.
+      </p>
+      <ol className="space-y-4">
+        <SetupStep title="1. Connect the project" done />
+        <SetupStep title="2. Create the tables" done={setup.database}>
+          <p>
+            This copies a script and opens the SQL editor. Paste the script there and run it, once.
+          </p>
+          <StepButton step="database" busy={busy} run={run}>
+            {setup.hosted ? 'Copy script and open editor' : 'Copy script and open Supabase'}
+          </StepButton>
+        </SetupStep>
+        <SetupStep title="3. Allow signing in with GitHub" done={setup.github}>
+          <p>
+            Register an application on GitHub. Any name and homepage will do. The callback URL is
+            copied for you. Then create a client secret.
+          </p>
+          <StepButton step="github-app" busy={busy} run={run}>
+            Copy callback URL and open GitHub
+          </StepButton>
+          <p>
+            In Supabase, turn on GitHub and enter the client ID and secret there. Never enter the
+            secret here.
+          </p>
+          <StepButton step="provider" busy={busy} run={run}>
+            Open sign-in providers
+          </StepButton>
+        </SetupStep>
+        <SetupStep title="4. Let the browser return to your IDE" done={null}>
+          <Redirects busy={busy} run={run} />
+        </SetupStep>
+      </ol>
+      <div className="flex gap-3">
+        <CheckAgain busy={busy} run={run} />
+        <ChangeServer busy={busy} run={run} />
+      </div>
+    </Section>
+  );
+}
+
+/** `done` is null for what cannot be checked from here. */
+function SetupStep(props: { title: string; done: boolean | null; children?: ReactNode }) {
+  return (
+    <li className="space-y-2">
+      <h3 className="font-semibold">
+        {props.title}
+        {props.done === true && <span className="font-normal text-muted"> (done)</span>}
+      </h3>
+      {props.done !== true && props.children}
+    </li>
+  );
+}
+
+function Redirects({ busy, run }: { busy: boolean; run: Run }) {
+  return (
+    <>
+      <p>
+        In Supabase, add both addresses under Redirect URLs. Without them, signing in ends on a page
+        that cannot be opened. ContextMesh cannot check this step.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <StepButton step="redirects" busy={busy} run={run}>
+          Open URL settings
+        </StepButton>
+        <StepButton step="copy-redirect-vscode" busy={busy} run={run}>
+          Copy for VS Code
+        </StepButton>
+        <StepButton step="copy-redirect-antigravity" busy={busy} run={run}>
+          Copy for Antigravity
+        </StepButton>
+      </div>
+    </>
   );
 }
 

@@ -68,6 +68,21 @@ export const RequestSchema = z.discriminatedUnion('method', [
 
   z.object({ method: z.literal('team') }),
   z.object({ method: z.literal('teamSetServer'), url: text.max(500), key: text.max(2000) }),
+  z.object({ method: z.literal('teamForgetServer') }),
+  z.object({ method: z.literal('teamCheckServer') }),
+  /** Opens a fixed page, and puts what is needed there on the clipboard. */
+  z.object({
+    method: z.literal('teamSetupStep'),
+    step: z.enum([
+      'project',
+      'database',
+      'github-app',
+      'provider',
+      'redirects',
+      'copy-redirect-vscode',
+      'copy-redirect-antigravity',
+    ]),
+  }),
   z.object({ method: z.literal('teamSignIn') }),
   z.object({ method: z.literal('teamSignOut') }),
   z.object({ method: z.literal('teamCreateWorkspace'), name: text.max(100) }),
@@ -214,6 +229,15 @@ export interface TeamWorkspace {
 export interface TeamStatus {
   /** Address of the team server, if one is set. */
   readonly server: string | null;
+  /** What a server still needs. Null without a server, and once signed in. */
+  readonly setup: {
+    readonly problem: 'unreachable' | 'not-supabase' | 'wrong-key' | null;
+    readonly database: boolean;
+    readonly github: boolean;
+    /** At supabase.com, so that its pages can be opened. */
+    readonly hosted: boolean;
+    readonly ready: boolean;
+  } | null;
   readonly user: { readonly id: string; readonly name: string } | null;
   readonly workspaces: readonly TeamWorkspace[];
   readonly link: {
@@ -271,6 +295,9 @@ export interface Results {
   configure: null;
   team: TeamStatus;
   teamSetServer: null;
+  teamForgetServer: null;
+  teamCheckServer: null;
+  teamSetupStep: null;
   teamSignIn: null;
   teamSignOut: null;
   teamCreateWorkspace: null;

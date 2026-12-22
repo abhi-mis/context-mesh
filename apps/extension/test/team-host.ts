@@ -22,6 +22,7 @@ export function teamHost(fetch: typeof globalThis.fetch, initial: TeamServer | n
         return Promise.resolve();
       },
     },
+    databaseScript: () => Promise.resolve('create schema private;'),
     returnAddress: 'vscode://contextmesh.contextmesh/auth',
     scheme: 'vscode',
     openBrowser: (url) => {

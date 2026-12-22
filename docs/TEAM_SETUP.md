@@ -4,8 +4,11 @@ One person does this once. Teammates only need an invitation link. ContextMesh h
 your team's shared data is in a Supabase project that you control. Its free plan is enough to start with.
 In December 2026 that meant 500 MB of data and a pause after a week without use.
 
-> The database rules were tested against real Postgres, but **this guide has not been followed with a
-> hosted Supabase project yet**. Please report where it differs.
+**The Team tab of ContextMesh guides you through these steps**: it opens each page, copies what you need
+there, and checks whether the database script and GitHub sign-in are in place. This page is for reference.
+
+> Checked with a hosted Supabase project so far: reaching it, its key, the database script and that GitHub
+> sign-in is on. Signing in and sharing have only been tested against an imitation. Please report problems.
 
 ## 1. Create the project
 
@@ -32,7 +35,7 @@ joined.
 
 ## 3. Connect ContextMesh
 
-1. In Supabase, copy the project URL and the **publishable** key (`sb_publishable_…`). Never use a secret
+1. In Supabase, copy the project URL (the address of its dashboard works too) and the **publishable** key (`sb_publishable_…`). Never use a secret
    or `service_role` key: it bypasses all rules. ContextMesh refuses them.
 2. In the ContextMesh view, open **Team**, enter both, and sign in.
 3. Create a workspace, connect the open project, and choose **Copy invitation link**.

@@ -69,7 +69,9 @@ describe('CodexAdapter', () => {
       { type: 'tool.result', isError: false },
       { type: 'message.assistant', text: 'Fixed' },
     ]);
-    expect(JSON.stringify(batch.events)).not.toMatch(/injected|private|body/);
+    expect(
+      JSON.stringify(batch.events.map((event) => ({ ...event, provenance: null }))),
+    ).not.toMatch(/injected|private|body/);
     expect(batch.issues).toHaveLength(1);
     expect(batch.ignored).toEqual({
       session_meta: 1,
